@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#0b101b" />
-    <meta name="description" content="駕駛小太空船，收集星星、躲開隕石。60 秒的星際小冒險。" />
+    <meta name="description" content="駕駛小太空船，發射雷射擊破隕石、收集星星。60 秒的星際小冒險。" />
     <title>星際閃避 · Star Dodger</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%230b101b'/%3E%3Cpath d='M20 6 32 31 20 26 8 31Z' fill='%2368efc9'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="./styles.css" />
@@ -35,9 +35,9 @@
           </div>
 
           <div class="game-shell" id="game-shell">
-            <canvas id="game" width="960" height="600" tabindex="0" aria-label="星際閃避遊戲畫布。使用方向鍵、WASD、滑鼠或觸控移動；P 或 Escape 暫停。" aria-describedby="control-description">你的瀏覽器需要支援 Canvas 才能遊玩。請使用新版 Edge、Chrome、Firefox 或 Safari。</canvas>
+            <canvas id="game" width="960" height="600" tabindex="0" aria-label="星際閃避遊戲畫布。方向鍵、WASD、滑鼠或觸控移動；按住空白鍵或滑鼠左鍵射擊；P 或 Escape 暫停。" aria-describedby="control-description">你的瀏覽器需要支援 Canvas 才能遊玩。請使用新版 Edge、Chrome、Firefox 或 Safari。</canvas>
             <div class="canvas-top" aria-hidden="true"><span class="sector-label"><i></i> SECTOR 07 <span>/</span> DEEP SPACE</span><span id="flight-status">STANDBY</span></div>
-            <div class="canvas-bottom" aria-hidden="true"><span>ORBIT EXPLORER · MK I</span><span>✦ <b id="star-count">00</b> COLLECTED</span></div>
+            <div class="canvas-bottom" aria-hidden="true"><span class="weapon-status" id="weapon-status">LASER READY</span><span class="flight-counts"><span>✦ <b id="star-count">00</b> 星星</span><span>⌖ <b id="rock-count">00</b> 擊破</span></span></div>
             <div class="overlay" id="overlay">
               <div class="overlay-content">
                 <div class="pilot-emblem" id="pilot-emblem" aria-hidden="true"><svg viewBox="0 0 90 90"><circle cx="45" cy="45" r="38" fill="none" stroke="currentColor" stroke-opacity=".2"/><circle cx="45" cy="45" r="28" fill="none" stroke="currentColor" stroke-opacity=".1" stroke-dasharray="3 5"/><path d="M45 18 64 62 45 54 26 62Z" fill="currentColor"/><path d="M45 31v14" stroke="#142a32" stroke-width="4" stroke-linecap="round"/><path d="m40 61 5 11 5-11" fill="#f7c873"/></svg></div>
@@ -52,7 +52,14 @@
             <div class="load-error" id="load-error" role="alert" hidden><h2>遊戲未能載入</h2><p>請從本機網頁伺服器開啟遊戲。啟動方式請參考遊戲資料夾中的 README.md。</p></div>
           </div>
 
-          <div class="flight-toolbar"><p id="control-description"><span class="keyboard-mini" aria-hidden="true">↑</span> 方向鍵 / WASD <span class="toolbar-dot">·</span> 滑鼠 / 觸控移動</p><button class="pause-button" id="pause-button" type="button" disabled><span aria-hidden="true" id="pause-icon">Ⅱ</span><span id="pause-label">暫停</span><kbd>P</kbd></button></div>
+          <div class="flight-toolbar">
+            <p id="control-description"><span class="keyboard-mini" aria-hidden="true">↑</span> 方向鍵 / WASD / 拖曳移動 <span class="toolbar-dot">·</span> 按住空白鍵 / 滑鼠左鍵連射</p>
+            <div class="flight-buttons">
+              <button class="fire-button" id="fire-button" type="button" aria-label="按住射擊，快捷鍵空白鍵" aria-describedby="fire-description" disabled><span aria-hidden="true">⌖</span><span>射擊</span><kbd>SPACE</kbd></button>
+              <button class="pause-button" id="pause-button" type="button" disabled><span aria-hidden="true" id="pause-icon">Ⅱ</span><span id="pause-label">暫停</span><kbd>P</kbd></button>
+            </div>
+          </div>
+          <p class="sr-only" id="fire-description">按住射擊鈕可連射，放開停止。觸控可一手拖曳移動，另一手按住射擊鈕。鍵盤聚焦射擊鈕後，按住空白鍵連射或按 Enter 單發。</p>
           <p class="sr-only" id="announcer" role="status" aria-live="polite" aria-atomic="true"></p>
           <noscript><p class="notice">請啟用 JavaScript 以遊玩。啟動方式請參考 README.md。</p></noscript>
         </section>
@@ -60,15 +67,16 @@
         <aside class="mission-panel" aria-label="任務說明">
           <div class="panel-heading"><span class="eyebrow">FLIGHT MANUAL</span><span class="manual-number">01 /</span></div>
           <h2>你的任務，<br /><span>帶星光回家。</span></h2>
-          <p class="mission-copy" id="mission-copy">在 60 秒內盡可能收集星星。保持移動，小心迎面而來的隕石！</p>
+          <p class="mission-copy" id="mission-copy">在 60 秒內收集星星、射擊隕石。把航線上的障礙擊破，為自己開路！</p>
           <div class="mission-item"><span class="item-symbol star-symbol" aria-hidden="true">✦</span><div><h3>收集星星 <span id="star-points">+100</span></h3><p>每一點星光，都值得靠近。</p></div></div>
+          <div class="mission-item"><span class="item-symbol laser-symbol" aria-hidden="true">⌖</span><div><h3>擊破隕石 <span id="rock-points">+50</span></h3><p>按住射擊，雷射連發開路。</p></div></div>
           <div class="mission-item"><span class="item-symbol rock-symbol" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="m8 5 12-2 10 10-3 12-12 5-12-9Z" fill="#7d685d" stroke="#d4a487" stroke-width="1.5"/><circle cx="12" cy="13" r="3" fill="#514640"/><circle cx="23" cy="20" r="4" fill="#514640"/></svg></span><div><h3>閃避隕石 <span class="warning">−1 護盾</span></h3><p>碰撞後有短暫的無敵時間。</p></div></div>
           <div class="mission-item"><span class="item-symbol shield-symbol" aria-hidden="true">◇</span><div><h3>守住護盾</h3><p>護盾歸零時，這趟旅程結束。</p></div></div>
           <div class="manual-divider"></div>
           <div class="controls-heading">駕駛方式 <span>CONTROLS</span></div>
           <div class="keys" aria-hidden="true"><div><kbd>W</kbd></div><div><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div></div>
-          <p class="control-note">或使用方向鍵、滑鼠與觸控<br /><kbd>P</kbd> / <kbd>Esc</kbd> 暫停與繼續</p>
-          <div class="pilot-tip"><span aria-hidden="true">↗</span><p><strong>給新手駕駛的小提醒</strong>先顧好護盾，再追逐星星。<br />活下來也會持續累積分數。</p></div>
+          <p class="control-note">方向鍵 / 滑鼠 / 觸控移動<br /><kbd>Space</kbd> / 按住滑鼠左鍵射擊<br /><kbd>P</kbd> / <kbd>Esc</kbd> 暫停與繼續</p>
+          <div class="pilot-tip"><span aria-hidden="true">↗</span><p><strong>給新手駕駛的小提醒</strong>一邊移動，一邊朝前方射擊。<br />雷射無限量，護盾要省著用。</p></div>
         </aside>
       </div>
       <footer><span>MADE FOR A LITTLE BREAK<span class="footer-star">✦</span></span><span>每一次出發，都是新的版本。</span></footer>

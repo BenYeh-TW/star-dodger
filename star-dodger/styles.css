@@ -55,6 +55,9 @@ canvas:focus-visible { outline-offset: -4px; }
 .canvas-top { top: 19px; }
 .canvas-bottom { bottom: 18px; font-size: 8px; }
 .canvas-bottom b { color: var(--gold); font-weight: 500; }
+.flight-counts { display: flex; gap: 18px; }
+.weapon-status { color: #79f1ce88; }
+.weapon-status.is-firing { color: var(--mint); }
 .sector-label { display: flex; gap: 8px; align-items: center; }
 .sector-label i { width: 5px; height: 5px; border-radius: 50%; background: var(--mint); }
 .sector-label > span { color: #324356; }
@@ -83,6 +86,12 @@ canvas:focus-visible { outline-offset: -4px; }
 .flight-toolbar p { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; line-height: 1.8; }
 .keyboard-mini { display: inline-flex; width: 18px; height: 18px; border: 1px solid #435069; border-radius: 3px; align-items: center; justify-content: center; color: #b4c0d2; }
 .toolbar-dot { color: #45546b; margin-inline: 3px; }
+.flight-buttons { display: flex; align-items: center; gap: 9px; flex-shrink: 0; }
+.fire-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 8px 13px; color: var(--mint); background: #12312d; border: 1px solid #79f1ce66; border-radius: 6px; font-weight: 650; font-size: 12px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.fire-button > span:first-child { font-size: 19px; line-height: 1; }
+.fire-button kbd { color: #b6e9d9; border-color: #4b8a7866; background: #79f1ce0b; font-size: 8px; letter-spacing: .5px; }
+.fire-button:hover:not(:disabled), .fire-button.is-firing { background: #1a5144; border-color: var(--mint); box-shadow: 0 0 18px #79f1ce15; }
+.fire-button:disabled { opacity: .4; }
 .pause-button { display: flex; align-items: center; justify-content: center; gap: 8px; flex-shrink: 0; min-height: 33px; background: #141c2a; border: 1px solid var(--line); padding: 5px 10px; color: #c5cfde; border-radius: 5px; font-size: 11px; }
 .pause-button:hover:not(:disabled) { color: var(--mint); border-color: #79f1ce66; }
 .pause-button:disabled { opacity: .4; }
@@ -100,6 +109,7 @@ kbd { font: 10px Consolas, monospace; border: 1px solid #344156; background: #1b
 .rock-symbol { border-color: #c7977825; background: #c797780a; }
 .rock-symbol svg { width: 22px; height: 22px; }
 .shield-symbol { color: var(--mint); background: #79f1ce08; border-color: #79f1ce25; }
+.laser-symbol { color: var(--mint); background: #79f1ce0c; border-color: #79f1ce40; }
 .mission-item h3 { font-size: 11px; margin: 0 0 4px; font-weight: 550; }
 .mission-item h3 > span { color: var(--gold); font-family: Consolas, "Microsoft JhengHei", monospace; font-size: 10px; margin-left: 7px; }
 .mission-item h3 > .warning { color: #d8997e; font-size: 9px; }
@@ -139,10 +149,10 @@ footer > span:first-child { font-family: Consolas, monospace; letter-spacing: 1.
 }
 @media (max-width: 850px) {
   .game-layout { grid-template-columns: minmax(0, 1fr); }
-  .mission-panel { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 20px; padding: 22px; }
+  .mission-panel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; padding: 22px; }
   .panel-heading { grid-column: 1 / -1; }
   .mission-panel h2 { grid-column: 1 / 2; margin: 4px 0 0; font-size: 20px; }
-  .mission-copy { grid-column: 2 / 4; align-self: center; margin: 0; }
+  .mission-copy { grid-column: 2 / 3; align-self: center; margin: 0; }
   .mission-item { align-items: flex-start; gap: 9px; }
   .mission-item h3 > span { display: block; margin: 4px 0; }
   .manual-divider, .controls-heading, .keys, .control-note, .pilot-tip { display: none; }
@@ -181,10 +191,14 @@ footer > span:first-child { font-family: Consolas, monospace; letter-spacing: 1.
   .overlay h2 { font-size: 25px; }
   .overlay p { font-size: 12px; }
   .primary-button { min-width: 213px; }
-  .flight-toolbar { font-size: 9px; gap: 5px; }
+  .flight-toolbar { font-size: 9px; gap: 10px; flex-wrap: wrap; }
   .flight-toolbar p { gap: 5px; }
+  .flight-buttons { width: 100%; gap: 10px; }
+  .fire-button { flex: 1; min-height: 48px; font-size: 13px; }
+  .fire-button kbd { display: none; }
+  .flight-counts { gap: 12px; }
   .toolbar-dot { margin-inline: 0; }
-  .pause-button { padding-inline: 8px; gap: 6px; min-height: 36px; }
+  .pause-button { padding-inline: 14px; gap: 6px; min-height: 48px; }
   .pause-button kbd { display: none; }
   .mission-panel { grid-template-columns: 1fr; padding: 21px; gap: 0; }
   .panel-heading, .mission-panel h2, .mission-copy { grid-column: auto; }

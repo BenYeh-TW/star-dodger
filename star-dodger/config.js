@@ -9,4 +9,7 @@ export const GAME_CONFIG = Object.freeze({
   survivalPointsPerSecond: 8,
   playerSpeed: 410,
   invulnerabilitySeconds: 1.2,
+  bulletSpeed: 720,
+  fireIntervalSeconds: 0.16,
+  rockPoints: 50,
 });

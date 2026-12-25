@@ -6,6 +6,21 @@ const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const random = (min, max) => min + Math.random() * (max - min);
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
+// 在隕石的相對座標中掃過整段彈道，避免高速子彈穿過隕石。
+function segmentCircleHitTime(startX, startY, endX, endY, radius) {
+  const dx = endX - startX;
+  const dy = endY - startY;
+  const offset = startX * startX + startY * startY - radius * radius;
+  if (offset <= 0) return 0;
+  const lengthSquared = dx * dx + dy * dy;
+  if (lengthSquared === 0) return Infinity;
+  const projection = startX * dx + startY * dy;
+  const discriminant = projection * projection - lengthSquared * offset;
+  if (discriminant < 0) return Infinity;
+  const time = (-projection - Math.sqrt(discriminant)) / lengthSquared;
+  return time >= 0 && time <= 1 ? time : Infinity;
+}
+
 export class StarDodger {
   constructor(canvas, { onUpdate = () => {}, onEnd = () => {}, onStateChange = () => {} } = {}) {
     this.canvas = canvas;
@@ -17,8 +32,10 @@ export class StarDodger {
     this._state = "ready";
     this.destroyed = false;
     this.keys = new Set();
+    this.fireSources = new Set();
     this.pointer = null;
     this.dragging = false;
+    this.movementPointerId = null;
     this.frameId = null;
     this.lastFrame = null;
     this.reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -35,11 +52,17 @@ export class StarDodger {
   }
 
   get state() { return this._state; }
+  get firing() { return this.fireSources.size > 0; }
 
   resetWorld() {
     this.elapsed = 0;
     this.score = 0;
     this.stars = 0;
+    this.destroyedRocks = 0;
+    this.shotsFired = 0;
+    this.bullets = [];
+    this.fireCooldown = 0;
+    this.fireSources.clear();
     this.shields = GAME_CONFIG.startingShields;
     this.player = { x: this.width / 2, y: this.height - 93, radius: 16, invulnerable: 0 };
     this.rocks = [];
@@ -50,6 +73,8 @@ export class StarDodger {
     this.hudTimer = 0;
     this.shake = 0;
     this.pointer = null;
+    this.dragging = false;
+    this.movementPointerId = null;
     this.keys.clear();
     this.lastFrame = null;
   }
@@ -75,9 +100,12 @@ export class StarDodger {
     if (this._state !== "running" || this.destroyed) return;
     this.stopFrame();
     this.keys.clear();
+    this.clearFiring();
     this.pointer = null;
     this.dragging = false;
+    this.movementPointerId = null;
     this.setState("paused");
+    this.emitUpdate();
     this.render();
   }
 
@@ -92,6 +120,33 @@ export class StarDodger {
   togglePause() {
     if (this._state === "running") this.pause();
     else if (this._state === "paused") this.resume();
+  }
+
+  setFiring(active, source = "ui") {
+    if (this.destroyed) return;
+    if (active && this._state !== "running") return;
+    const wasActive = this.fireSources.has(source);
+    if (active) this.fireSources.add(source);
+    else this.fireSources.delete(source);
+    if (active === wasActive) return;
+    // 立即發出首發；快速點按也有效，後續連射由遊戲時間控制。
+    if (active && this.fireCooldown <= 0) {
+      this.fireShot();
+      this.fireCooldown = GAME_CONFIG.fireIntervalSeconds;
+    }
+    this.emitUpdate();
+  }
+
+  clearFiring() {
+    this.fireSources.clear();
+    this.fireCooldown = 0;
+  }
+
+  fireShot() {
+    const x = this.player.x;
+    const y = this.player.y - 36;
+    this.bullets.push({ x, y, previousX: x, previousY: y, radius: 3, length: 18 });
+    this.shotsFired += 1;
   }
 
   requestFrame() {
@@ -121,11 +176,14 @@ export class StarDodger {
       if (!["running", "paused"].includes(this._state)) return;
       const focusedElement = document.activeElement;
       const canvasFocused = focusedElement === this.canvas;
-      const gameControlFocused = ["start-button", "pause-button"].includes(focusedElement?.id);
+      const gameControlFocused = ["start-button", "pause-button", "fire-button"].includes(focusedElement?.id);
       const key = event.key.toLowerCase();
       if ((key === "p" || key === "escape") && (canvasFocused || gameControlFocused)) {
         event.preventDefault();
         if (!event.repeat) this.togglePause();
+      } else if ((key === " " || event.code === "Space") && (canvasFocused || focusedElement?.id === "fire-button")) {
+        event.preventDefault();
+        if (this._state === "running") this.setFiring(true, "keyboard");
       } else if (MOVE_KEYS.has(key) && canvasFocused) {
         event.preventDefault();
         if (this._state === "running") {
@@ -134,35 +192,69 @@ export class StarDodger {
         }
       }
     };
-    this.onKeyUp = (event) => this.keys.delete(event.key.toLowerCase());
+    this.onKeyUp = (event) => {
+      const key = event.key.toLowerCase();
+      this.keys.delete(key);
+      if (key === " " || event.code === "Space") this.setFiring(false, "keyboard");
+    };
     this.onPointerDown = (event) => {
       if (this._state !== "running") return;
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      if (event.pointerType !== "mouse" && this.dragging && event.pointerId !== this.movementPointerId) return;
       event.preventDefault();
       this.canvas.focus({ preventScroll: true });
       this.dragging = true;
-      this.canvas.setPointerCapture?.(event.pointerId);
+      this.movementPointerId = event.pointerId;
+      // 滑鼠放開交由 window 接收，避免正常釋放 capture 中止其他射擊來源。
+      if (event.pointerType !== "mouse") this.canvas.setPointerCapture?.(event.pointerId);
       this.setPointer(event);
+      if (event.pointerType === "mouse") this.setFiring(true, "mouse");
     };
     this.onPointerMove = (event) => {
-      if (this._state !== "running" || (event.pointerType !== "mouse" && !this.dragging)) return;
+      if (this._state !== "running") return;
+      if (event.pointerType !== "mouse" && (!this.dragging || event.pointerId !== this.movementPointerId)) return;
+      if (event.pointerType === "mouse" && typeof event.buttons === "number" && !(event.buttons & 1)) {
+        this.setFiring(false, "mouse");
+      }
       this.setPointer(event);
     };
-    this.onPointerEnd = () => { this.dragging = false; };
+    this.onPointerEnd = (event) => {
+      if (event.pointerId === this.movementPointerId) {
+        this.dragging = false;
+        this.movementPointerId = null;
+      }
+      if (event.pointerType === "mouse" && (event.button === 0 || event.type === "pointercancel")) this.setFiring(false, "mouse");
+    };
+    this.onLostPointerCapture = (event) => {
+      if (event && event.pointerId !== this.movementPointerId) return;
+      this.dragging = false;
+      this.movementPointerId = null;
+      // 移動指放開時，也可能有另一根手指仍按著射擊鈕。
+      this.setFiring(false, "mouse");
+    };
+    this.onCanvasBlur = () => {
+      this.keys.clear();
+      this.setFiring(false, "keyboard");
+    };
     this.onPointerLeave = (event) => {
       if (event.pointerType === "mouse" && !this.dragging) this.pointer = null;
     };
-    this.onBlur = () => this.pause();
-    this.onVisibility = () => { if (document.hidden) this.pause(); };
+    this.onBlur = () => { this.clearFiring(); this.pause(); };
+    this.onVisibility = () => { if (document.hidden) { this.clearFiring(); this.pause(); } };
     this.onResize = () => this.resize();
     window.addEventListener("keydown", this.onKeyDown);
     window.addEventListener("keyup", this.onKeyUp);
     window.addEventListener("blur", this.onBlur);
+    window.addEventListener("pointerup", this.onPointerEnd);
+    window.addEventListener("pointercancel", this.onPointerEnd);
     document.addEventListener("visibilitychange", this.onVisibility);
     this.canvas.addEventListener("pointerdown", this.onPointerDown);
     this.canvas.addEventListener("pointermove", this.onPointerMove);
     this.canvas.addEventListener("pointerup", this.onPointerEnd);
     this.canvas.addEventListener("pointercancel", this.onPointerEnd);
     this.canvas.addEventListener("pointerleave", this.onPointerLeave);
+    this.canvas.addEventListener("lostpointercapture", this.onLostPointerCapture);
+    this.canvas.addEventListener("blur", this.onCanvasBlur);
     if (typeof ResizeObserver !== "undefined") {
       this.observer = new ResizeObserver(this.onResize);
       this.observer.observe(this.canvas);
@@ -191,8 +283,9 @@ export class StarDodger {
     if (nextWidth !== this.width) {
       // 保持物件原本的大小；直向畫面只縮窄航道，避免太空船被拉長。
       const ratio = nextWidth / this.width;
-      for (const object of [this.player, this.pointer, ...this.background, ...this.rocks, ...this.pickups, ...this.particles]) {
+      for (const object of [this.player, this.pointer, ...this.background, ...this.rocks, ...this.pickups, ...this.particles, ...this.bullets]) {
         if (object) object.x *= ratio;
+        if (object && "previousX" in object) object.previousX *= ratio;
       }
       this.width = nextWidth;
     }
@@ -217,6 +310,7 @@ export class StarDodger {
   }
 
   update(dt) {
+    if (this._state !== "running" || this.destroyed) return;
     this.elapsed = Math.min(GAME_CONFIG.durationSeconds, this.elapsed + dt);
     this.player.invulnerable = Math.max(0, this.player.invulnerable - dt);
     this.shake = Math.max(0, this.shake - dt);
@@ -260,10 +354,52 @@ export class StarDodger {
     }
 
     for (const rock of this.rocks) {
+      rock.previousX = rock.x;
+      rock.previousY = rock.y;
       rock.y += rock.speed * dt;
       rock.x += rock.drift * dt;
       rock.rotation += rock.spin * dt;
-      if (this.player.invulnerable === 0 && distance(this.player, rock) < this.player.radius + rock.radius * 0.78) {
+    }
+    this.fireCooldown -= dt;
+    if (this.firing) {
+      while (this.fireCooldown <= 0) {
+        this.fireShot();
+        this.fireCooldown += GAME_CONFIG.fireIntervalSeconds;
+      }
+    } else this.fireCooldown = Math.max(0, this.fireCooldown);
+
+    // 子彈先結算，已擊毀的隕石不會在同一畫格造成幽靈傷害。
+    for (const bullet of this.bullets) {
+      bullet.previousX = bullet.x;
+      bullet.previousY = bullet.y;
+      bullet.y -= GAME_CONFIG.bulletSpeed * dt;
+      let nearestRock = null;
+      let nearestTime = Infinity;
+      for (const rock of this.rocks) {
+        if (rock.hit) continue;
+        const hitTime = segmentCircleHitTime(
+          bullet.previousX - rock.previousX,
+          bullet.previousY + bullet.length / 2 - rock.previousY,
+          bullet.x - rock.x,
+          bullet.y - bullet.length / 2 - rock.y,
+          rock.radius * 0.86 + bullet.radius,
+        );
+        if (hitTime < nearestTime) {
+          nearestTime = hitTime;
+          nearestRock = rock;
+        }
+      }
+      if (nearestRock) {
+        nearestRock.hit = true;
+        bullet.hit = true;
+        this.destroyedRocks += 1;
+        this.burst(nearestRock.x, nearestRock.y, "#ffad72", 20);
+      }
+    }
+    this.bullets = this.bullets.filter((bullet) => !bullet.hit && bullet.y + bullet.length / 2 >= 0);
+
+    for (const rock of this.rocks) {
+      if (!rock.hit && this.player.invulnerable === 0 && distance(this.player, rock) < this.player.radius + rock.radius * 0.78) {
         rock.hit = true;
         this.shields -= 1;
         this.player.invulnerable = GAME_CONFIG.invulnerabilitySeconds;
@@ -287,7 +423,8 @@ export class StarDodger {
       particle.life -= dt;
     }
     this.particles = this.particles.filter((particle) => particle.life > 0);
-    this.score = Math.floor(this.elapsed * GAME_CONFIG.survivalPointsPerSecond) + this.stars * GAME_CONFIG.starPoints;
+    this.score = Math.floor(this.elapsed * GAME_CONFIG.survivalPointsPerSecond)
+      + this.stars * GAME_CONFIG.starPoints + this.destroyedRocks * GAME_CONFIG.rockPoints;
     this.hudTimer -= dt;
     if (this.hudTimer <= 0) {
       this.emitUpdate();
@@ -311,6 +448,7 @@ export class StarDodger {
       score: this.score, shields: this.shields,
       secondsLeft: Math.ceil(Math.max(0, GAME_CONFIG.durationSeconds - this.elapsed)),
       stars: this.stars, elapsed: this.elapsed,
+      destroyedRocks: this.destroyedRocks, shotsFired: this.shotsFired, firing: this.firing,
     });
   }
 
@@ -318,10 +456,16 @@ export class StarDodger {
     if (this._state !== "running") return;
     this.stopFrame();
     this.keys.clear();
+    this.clearFiring();
     this.pointer = null;
+    this.dragging = false;
+    this.movementPointerId = null;
     this.setState("over");
     this.emitUpdate();
-    this.callbacks.onEnd({ score: this.score, stars: this.stars, reason });
+    this.callbacks.onEnd({
+      score: this.score, stars: this.stars, reason,
+      destroyedRocks: this.destroyedRocks, shotsFired: this.shotsFired,
+    });
   }
 
   render() {
@@ -333,6 +477,7 @@ export class StarDodger {
     if (this.shake > 0) ctx.translate(random(-4, 4), random(-3, 3));
     for (const star of this.pickups) this.drawStar(ctx, star);
     for (const rock of this.rocks) this.drawRock(ctx, rock);
+    for (const bullet of this.bullets) this.drawBullet(ctx, bullet);
     this.drawPlayer(ctx);
     for (const particle of this.particles) {
       ctx.globalAlpha = clamp(particle.life / 0.55, 0, 1);
@@ -477,20 +622,41 @@ export class StarDodger {
     ctx.restore();
   }
 
+  drawBullet(ctx, bullet) {
+    ctx.save();
+    ctx.strokeStyle = "#c6ffff";
+    ctx.lineWidth = 4;
+    ctx.lineCap = "round";
+    ctx.shadowColor = "#50e9ff";
+    ctx.shadowBlur = 14;
+    ctx.beginPath();
+    ctx.moveTo(bullet.x, bullet.y + bullet.length / 2);
+    ctx.lineTo(bullet.x, bullet.y - bullet.length / 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   destroy() {
     this.stopFrame();
+    this.clearFiring();
+    this.dragging = false;
+    this.movementPointerId = null;
     this.destroyed = true;
     this.observer?.disconnect();
     window.removeEventListener("resize", this.onResize);
     window.removeEventListener("keydown", this.onKeyDown);
     window.removeEventListener("keyup", this.onKeyUp);
     window.removeEventListener("blur", this.onBlur);
+    window.removeEventListener("pointerup", this.onPointerEnd);
+    window.removeEventListener("pointercancel", this.onPointerEnd);
     document.removeEventListener("visibilitychange", this.onVisibility);
     this.canvas.removeEventListener("pointerdown", this.onPointerDown);
     this.canvas.removeEventListener("pointermove", this.onPointerMove);
     this.canvas.removeEventListener("pointerup", this.onPointerEnd);
     this.canvas.removeEventListener("pointercancel", this.onPointerEnd);
     this.canvas.removeEventListener("pointerleave", this.onPointerLeave);
+    this.canvas.removeEventListener("lostpointercapture", this.onLostPointerCapture);
+    this.canvas.removeEventListener("blur", this.onCanvasBlur);
     this.keys.clear();
   }
 }
