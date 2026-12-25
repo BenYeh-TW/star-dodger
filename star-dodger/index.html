@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0b101b" />
+    <meta name="description" content="駕駛小太空船，收集星星、躲開隕石。60 秒的星際小冒險。" />
+    <title>星際閃避 · Star Dodger</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%230b101b'/%3E%3Cpath d='M20 6 32 31 20 26 8 31Z' fill='%2368efc9'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="page-glow" aria-hidden="true"></div>
+    <header class="site-header">
+      <a class="brand" href="./" aria-label="Star Dodger 首頁">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="m16 3 11 24-11-5-11 5Z" fill="currentColor"/><path d="M16 10v8" stroke="#0b101b" stroke-width="2"/></svg>
+        <span>ORBIT<span class="brand-light"> / ARCADE</span></span>
+      </a>
+      <div class="header-meta"><span class="status-dot"></span> OFFLINE READY <span class="header-divider"></span><span>GAME <b>001</b></span></div>
+    </header>
+
+    <main>
+      <section class="intro" aria-labelledby="game-heading">
+        <div><p class="eyebrow"><span></span> YOUR NEXT SMALL ADVENTURE</p><h1 id="game-heading">星際閃避<span>STAR DODGER</span></h1></div>
+        <p class="intro-copy">宇宙很大，先勇敢飛一小段。<br />收集星光，在隕石之間找到自己的航線。</p>
+      </section>
+
+      <div class="game-layout">
+        <section class="flight-section" aria-label="遊戲區域">
+          <div class="scoreboard" aria-label="即時遊戲狀態">
+            <div class="stat"><span class="stat-label">本次得分 <span class="stat-icon">✦</span></span><strong id="score">0000</strong><span class="stat-foot">SCORE</span></div>
+            <div class="stat"><span class="stat-label">護盾能量 <span class="stat-icon mint">◇</span></span><div id="shield-display" class="shields" aria-label="剩餘 3 格護盾"><span></span><span></span><span></span></div><span class="stat-foot" id="shield-text">3 / 3 SHIELDS</span></div>
+            <div class="stat"><span class="stat-label">任務倒數 <span class="stat-icon">◷</span></span><strong id="timer">01:00</strong><span class="stat-foot">TIME LEFT</span></div>
+            <div class="stat"><span class="stat-label">最佳紀錄 <span class="stat-icon gold">♜</span></span><strong id="best-score">0000</strong><span class="stat-foot">PERSONAL BEST</span></div>
+          </div>
+
+          <div class="game-shell" id="game-shell">
+            <canvas id="game" width="960" height="600" tabindex="0" aria-label="星際閃避遊戲畫布。使用方向鍵、WASD、滑鼠或觸控移動；P 或 Escape 暫停。" aria-describedby="control-description">你的瀏覽器需要支援 Canvas 才能遊玩。請使用新版 Edge、Chrome、Firefox 或 Safari。</canvas>
+            <div class="canvas-top" aria-hidden="true"><span class="sector-label"><i></i> SECTOR 07 <span>/</span> DEEP SPACE</span><span id="flight-status">STANDBY</span></div>
+            <div class="canvas-bottom" aria-hidden="true"><span>ORBIT EXPLORER · MK I</span><span>✦ <b id="star-count">00</b> COLLECTED</span></div>
+            <div class="overlay" id="overlay">
+              <div class="overlay-content">
+                <div class="pilot-emblem" id="pilot-emblem" aria-hidden="true"><svg viewBox="0 0 90 90"><circle cx="45" cy="45" r="38" fill="none" stroke="currentColor" stroke-opacity=".2"/><circle cx="45" cy="45" r="28" fill="none" stroke="currentColor" stroke-opacity=".1" stroke-dasharray="3 5"/><path d="M45 18 64 62 45 54 26 62Z" fill="currentColor"/><path d="M45 31v14" stroke="#142a32" stroke-width="4" stroke-linecap="round"/><path d="m40 61 5 11 5-11" fill="#f7c873"/></svg></div>
+                <span class="overlay-kicker" id="overlay-kicker">PILOT, YOU'RE UP.</span>
+                <h2 id="overlay-title">準備好出發了嗎？</h2>
+                <p id="overlay-description">60 秒的星際冒險。<br />帶上好奇心，平安把星光帶回來。</p>
+                <div class="result" id="result" hidden><span>本次得分</span><strong id="result-score">0</strong><p id="result-detail"></p><span class="record-badge" id="record-badge" hidden>✦ 新的最佳紀錄</span></div>
+                <button class="primary-button" id="start-button" type="button"><span id="start-label">開始飛行</span><span aria-hidden="true">↗</span></button>
+                <span class="overlay-hint" id="overlay-hint">按 Enter 開始 · 不需要下載或註冊</span>
+              </div>
+            </div>
+            <div class="load-error" id="load-error" role="alert" hidden><h2>遊戲未能載入</h2><p>請從本機網頁伺服器開啟遊戲。啟動方式請參考遊戲資料夾中的 README.md。</p></div>
+          </div>
+
+          <div class="flight-toolbar"><p id="control-description"><span class="keyboard-mini" aria-hidden="true">↑</span> 方向鍵 / WASD <span class="toolbar-dot">·</span> 滑鼠 / 觸控移動</p><button class="pause-button" id="pause-button" type="button" disabled><span aria-hidden="true" id="pause-icon">Ⅱ</span><span id="pause-label">暫停</span><kbd>P</kbd></button></div>
+          <p class="sr-only" id="announcer" role="status" aria-live="polite" aria-atomic="true"></p>
+          <noscript><p class="notice">請啟用 JavaScript 以遊玩。啟動方式請參考 README.md。</p></noscript>
+        </section>
+
+        <aside class="mission-panel" aria-label="任務說明">
+          <div class="panel-heading"><span class="eyebrow">FLIGHT MANUAL</span><span class="manual-number">01 /</span></div>
+          <h2>你的任務，<br /><span>帶星光回家。</span></h2>
+          <p class="mission-copy" id="mission-copy">在 60 秒內盡可能收集星星。保持移動，小心迎面而來的隕石！</p>
+          <div class="mission-item"><span class="item-symbol star-symbol" aria-hidden="true">✦</span><div><h3>收集星星 <span id="star-points">+100</span></h3><p>每一點星光，都值得靠近。</p></div></div>
+          <div class="mission-item"><span class="item-symbol rock-symbol" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="m8 5 12-2 10 10-3 12-12 5-12-9Z" fill="#7d685d" stroke="#d4a487" stroke-width="1.5"/><circle cx="12" cy="13" r="3" fill="#514640"/><circle cx="23" cy="20" r="4" fill="#514640"/></svg></span><div><h3>閃避隕石 <span class="warning">−1 護盾</span></h3><p>碰撞後有短暫的無敵時間。</p></div></div>
+          <div class="mission-item"><span class="item-symbol shield-symbol" aria-hidden="true">◇</span><div><h3>守住護盾</h3><p>護盾歸零時，這趟旅程結束。</p></div></div>
+          <div class="manual-divider"></div>
+          <div class="controls-heading">駕駛方式 <span>CONTROLS</span></div>
+          <div class="keys" aria-hidden="true"><div><kbd>W</kbd></div><div><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div></div>
+          <p class="control-note">或使用方向鍵、滑鼠與觸控<br /><kbd>P</kbd> / <kbd>Esc</kbd> 暫停與繼續</p>
+          <div class="pilot-tip"><span aria-hidden="true">↗</span><p><strong>給新手駕駛的小提醒</strong>先顧好護盾，再追逐星星。<br />活下來也會持續累積分數。</p></div>
+        </aside>
+      </div>
+      <footer><span>MADE FOR A LITTLE BREAK<span class="footer-star">✦</span></span><span>每一次出發，都是新的版本。</span></footer>
+    </main>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
